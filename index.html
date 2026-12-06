@@ -2167,6 +2167,108 @@
     setInterval(pollCloudPairAndRoom, 2500);
     setTimeout(pollCloudPairAndRoom, 400);
 
+
+    // Синхронизация пары и действий через Firebase Realtime Database
+    const DB_URL = 'https://love-242dc-default-rtdb.firebaseio.com';
+
+    function getFbRoomPath() {
+      ensureIdentity();
+      if (!state.partnerCode) return '';
+      const sorted = [state.pairCode, state.partnerCode].sort();
+      return `rooms/${sorted[0]}__${sorted[1]}`;
+    }
+
+    function getFbLinkPath(code) {
+      return `links/${String(code || '').toUpperCase()}`;
+    }
+
+    async function fbGet(path) {
+      if (!path || !DB_URL.startsWith('https://')) return null;
+      try {
+        const res = await fetch(`${DB_URL}/${path}.json`, { cache: 'no-store' });
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function fbPut(path, data) {
+      if (!path || !DB_URL.startsWith('https://') || !data) return false;
+      try {
+        const res = await fetch(`${DB_URL}/${path}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        return res.ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    const _origSyncRoomState = typeof syncRoomState === 'function' ? syncRoomState : null;
+    syncRoomState = function(actionLabel, forceSparkBurst) {
+      if (_origSyncRoomState) _origSyncRoomState(actionLabel, forceSparkBurst);
+      const roomPath = getFbRoomPath();
+      if (!roomPath) return;
+      fbPut(roomPath, {
+        theme: state.theme,
+        mood: state.mood,
+        names: state.names,
+        startDate: state.startDate,
+        subtitle: state.subtitle,
+        letter: state.letter,
+        heartsSent: state.heartsSent,
+        lastNote: state.lastNote || '',
+        memories: state.memories,
+        wishes: state.wishes,
+        fromUserId: state.userId,
+        fromPairCode: state.pairCode,
+        updatedAt: state.updatedAt || Date.now(),
+        actionLabel: actionLabel || 'обновлено партнёром',
+        sparkBurst: Boolean(forceSparkBurst)
+      });
+    };
+
+    const _origRegisterMutualLink = typeof registerMutualLink === 'function' ? registerMutualLink : null;
+    registerMutualLink = function(codeA, userIdA, codeB, userIdB) {
+      if (_origRegisterMutualLink) _origRegisterMutualLink(codeA, userIdA, codeB, userIdB);
+      if (!codeA || !codeB || codeA === codeB) return;
+      const ts = Date.now();
+      fbPut(getFbLinkPath(codeA), { partnerCode: codeB, partnerUserId: userIdB || '', fromCode: codeA, updatedAt: ts });
+      fbPut(getFbLinkPath(codeB), { partnerCode: codeA, partnerUserId: userIdA || '', fromCode: codeB, updatedAt: ts });
+    };
+
+    async function pollFirebasePair() {
+      ensureIdentity();
+      if (!state.partnerCode) {
+        const linkData = await fbGet(getFbLinkPath(state.pairCode));
+        if (linkData && linkData.partnerCode && linkData.partnerCode !== state.pairCode) {
+          state.partnerCode = linkData.partnerCode;
+          if (!state.partnerName) state.partnerName = 'вторая половинка';
+          saveState();
+          renderPairStatus();
+          setupPairChannel();
+          showActivityToast(`связка получена от ${state.partnerCode}`);
+        }
+      }
+      const roomPath = getFbRoomPath();
+      if (roomPath) {
+        const snap = await fbGet(roomPath);
+        if (snap && snap.fromUserId && snap.fromUserId !== state.userId) {
+          const isNewer = (snap.updatedAt || 0) > (state.updatedAt || 0);
+          const hasMoreSparks = (snap.heartsSent || 0) > (state.heartsSent || 0);
+          if (isNewer || hasMoreSparks) {
+            applySharedPayload(snap, snap.actionLabel || 'партнёр обновил данные');
+          }
+        }
+      }
+    }
+
+    setInterval(pollFirebasePair, 2000);
+    setTimeout(pollFirebasePair, 300);
+
     // Инициализация
     const inviteCodeFromUrl = decodeInviteFromUrl();
     if (inviteCodeFromUrl && inviteCodeFromUrl !== state.pairCode) {
