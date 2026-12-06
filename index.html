@@ -86,7 +86,6 @@
       padding: 0 20px 68px;
     }
 
-    /* Header */
     header {
       padding: 20px 0;
       display: flex;
@@ -171,7 +170,6 @@
       transform: translateY(-1px);
     }
 
-    /* Hero Counter */
     .hero {
       text-align: center;
       padding: 44px 0 32px;
@@ -282,7 +280,6 @@
       margin-top: 2px;
     }
 
-    /* Extra Details Grid */
     .details-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
@@ -324,7 +321,6 @@
       color: var(--muted);
     }
 
-    /* Section Headings */
     .sec-head {
       display: flex;
       justify-content: space-between;
@@ -344,7 +340,6 @@
       color: var(--accent);
     }
 
-    /* Milestone Progress */
     .milestone-panel {
       background: var(--bg-card);
       border: 1px solid var(--border);
@@ -412,7 +407,6 @@
       background: var(--accent-soft);
     }
 
-    /* Interactive Love Jar, Heart Clicker & Mood */
     .interactive-three {
       display: grid;
       grid-template-columns: 1.25fr 0.85fr 0.9fr;
@@ -524,7 +518,6 @@
       background: rgba(234, 179, 8, 0.14);
     }
 
-    /* Pairing / Couple Link Panel — Luxury Jewel Glass */
     .pair-card {
       background: linear-gradient(135deg, rgba(16, 25, 48, 0.9), rgba(8, 12, 24, 0.95));
       border: 1px solid var(--border);
@@ -630,7 +623,49 @@
       }
     }
 
-    /* Secret Love Letter Card */
+    .live-sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: #38bdf8;
+    }
+
+    .live-sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 8px #10b981;
+      animation: pulseDot 1.6s infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .partner-activity-toast {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--emerald);
+      display: none;
+    }
+
+    .partner-activity-toast.show {
+      display: block;
+    }
+
     .letter-card {
       background: linear-gradient(135deg, rgba(16, 25, 48, 0.88), rgba(10, 15, 29, 0.94));
       border: 1px solid var(--border);
@@ -655,7 +690,6 @@
       display: block;
     }
 
-    /* Timeline & Bucket List */
     .two-col {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -755,7 +789,6 @@
       color: var(--muted);
     }
 
-    /* Settings Modal */
     .modal-bg {
       position: fixed;
       inset: 0;
@@ -899,7 +932,6 @@
           </div>
         </div>
 
-        <!-- Детали в цифрах -->
         <div class="details-grid">
           <div class="detail-card">
             <div class="detail-icon">⏳</div>
@@ -924,7 +956,6 @@
         </div>
       </section>
 
-      <!-- Прогресс до важной даты -->
       <section>
         <div class="sec-head">
           <h2><span>//</span> следующая веха</h2>
@@ -941,7 +972,6 @@
         </div>
       </section>
 
-      <!-- Три интерактивных виджета -->
       <section>
         <div class="sec-head">
           <h2><span>//</span> маленькие детали</h2>
@@ -980,11 +1010,16 @@
         </div>
       </section>
 
-      <!-- Связка пары -->
       <section>
         <div class="sec-head">
           <h2><span>//</span> связка пары</h2>
-          <span class="pair-status-badge" id="pairStatusBadge">не связано</span>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span class="live-sync-pill" id="liveSyncPill" title="Синхронизация между вкладками и каналами пары">
+              <span class="live-sync-dot"></span>
+              <span id="syncChannelLabel">live-sync готов</span>
+            </span>
+            <span class="pair-status-badge" id="pairStatusBadge">не связано</span>
+          </div>
         </div>
         <div class="pair-card">
           <div class="pair-grid">
@@ -1013,12 +1048,12 @@
                 <span id="partnerSummaryText">партнёр не привязан</span>
                 <button type="button" class="del-mini" id="unlinkPairBtn" style="display: none; font-family: var(--font-mono); font-size: 0.72rem;">отвязать</button>
               </div>
+              <div class="partner-activity-toast" id="partnerActivityToast"></div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Тайное письмо -->
       <section>
         <div class="letter-card">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
@@ -1032,7 +1067,6 @@
         </div>
       </section>
 
-      <!-- Лента моментов и вишлист -->
       <section>
         <div class="two-col">
           <div class="box-panel">
@@ -1069,7 +1103,6 @@
     </footer>
   </div>
 
-  <!-- Модалка настроек пары -->
   <div class="modal-bg" id="settingsModal">
     <div class="modal-box">
       <h3>настройки вашей пары</h3>
@@ -1208,6 +1241,7 @@
         dot.classList.toggle('active', dot.dataset.t === state.theme);
       });
       saveState();
+      if (!suppressBroadcast) syncRoomState('сменили тему оформления', false);
     }
 
     document.querySelectorAll('.theme-dot').forEach(dot => {
@@ -1335,16 +1369,15 @@
       });
     }
 
-    // Настроение дня
     document.querySelectorAll('.mood-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         state.mood = btn.dataset.mood;
         saveState();
         applyHeaderInfo();
+        syncRoomState(`вайб дня: ${state.mood}`, false);
       });
     });
 
-    // Тайное письмо
     document.getElementById('toggleLetterBtn').addEventListener('click', () => {
       const body = document.getElementById('letterBody');
       const btn = document.getElementById('toggleLetterBtn');
@@ -1352,24 +1385,29 @@
       btn.textContent = isOpen ? 'скрыть письмо' : 'открыть письмо';
     });
 
-    // Записки
     let noteIdx = 0;
     document.getElementById('newNoteBtn').addEventListener('click', () => {
       noteIdx = (noteIdx + 1) % LOVE_NOTES.length;
       const el = document.getElementById('loveNoteText');
       el.style.opacity = '0';
       setTimeout(() => {
-        el.textContent = LOVE_NOTES[noteIdx];
+        const chosen = LOVE_NOTES[noteIdx];
+        state.lastNote = chosen;
+        el.style.color = '#f8fafc';
+        el.style.fontSize = '1.32rem';
+        el.style.fontStyle = 'italic';
+        el.textContent = chosen;
         el.style.opacity = '1';
+        syncRoomState(`новая записка: ${chosen}`, false);
       }, 150);
     });
 
-    // Кликер сердечек
     const burstHearts = [];
     document.getElementById('tapHeartBtn').addEventListener('click', (e) => {
       state.heartsSent += 1;
       saveState();
       document.getElementById('sentHeartsCount').textContent = state.heartsSent;
+      syncRoomState(`отправлена искорка ♥ (всего ${state.heartsSent})`, true);
       const rect = e.currentTarget.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
@@ -1387,7 +1425,6 @@
       }
     });
 
-    // Моменты
     function renderMemories() {
       const list = document.getElementById('memoriesList');
       if (!state.memories.length) {
@@ -1409,6 +1446,7 @@
           state.memories.splice(Number(btn.dataset.delMem), 1);
           saveState();
           renderMemories();
+          syncRoomState('удалён момент из ленты', false);
         });
       });
     }
@@ -1421,9 +1459,9 @@
       document.getElementById('memTextInput').value = '';
       saveState();
       renderMemories();
+      syncRoomState(`добавлен момент: ${t}`, false);
     });
 
-    // Планы вдвоём
     function renderWishes() {
       const box = document.getElementById('wishlistContainer');
       if (!state.wishes.length) {
@@ -1444,6 +1482,7 @@
           state.wishes[idx].done = !state.wishes[idx].done;
           saveState();
           renderWishes();
+          syncRoomState(state.wishes[idx].done ? `выполнен план: ${state.wishes[idx].text}` : `план снова активен: ${state.wishes[idx].text}`, false);
         });
       });
 
@@ -1452,6 +1491,7 @@
           state.wishes.splice(Number(btn.dataset.delWish), 1);
           saveState();
           renderWishes();
+          syncRoomState('удалён план из списка', false);
         });
       });
     }
@@ -1463,9 +1503,9 @@
       document.getElementById('wishInput').value = '';
       saveState();
       renderWishes();
+      syncRoomState(`добавлен план: ${t}`, false);
     });
 
-    // Настройки
     const modal = document.getElementById('settingsModal');
     document.getElementById('openSettingsBtn').addEventListener('click', () => {
       document.getElementById('inpNames').value = state.names;
@@ -1491,9 +1531,9 @@
       applyHeaderInfo();
       updateCounters();
       modal.classList.remove('open');
+      syncRoomState('обновлены настройки пары', false);
     });
 
-    // Экспорт резервной копии в JSON
     document.getElementById('exportBackupBtn').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -1504,7 +1544,6 @@
       URL.revokeObjectURL(url);
     });
 
-    // Атмосферный фон
     const canvas = document.getElementById('petalsCanvas');
     const ctx = canvas.getContext('2d');
     let W, H;
@@ -1687,26 +1726,297 @@
       if (!state.partnerName) {
         state.partnerName = 'вторая половинка';
       }
+      registerMutualLink(state.pairCode, state.userId, state.partnerCode, '');
       saveState();
       renderPairStatus();
+      setupPairChannel();
+      showActivityToast(`связка активирована с кодом ${state.partnerCode}`);
     });
 
     document.getElementById('unlinkPairBtn').addEventListener('click', () => {
+      const prevPartner = state.partnerCode;
+      clearMutualLink(state.pairCode, prevPartner);
+      if (pairChannel) {
+        try {
+          pairChannel.postMessage({
+            type: 'unlink',
+            fromUserId: state.userId,
+            fromPairCode: state.pairCode
+          });
+        } catch (e) {}
+        try { pairChannel.close(); } catch (e) {}
+        pairChannel = null;
+      }
       state.partnerCode = '';
       state.partnerName = '';
       document.getElementById('partnerCodeInput').value = '';
       saveState();
       renderPairStatus();
+      setupPairChannel();
+      const toastEl = document.getElementById('partnerActivityToast');
+      if (toastEl) toastEl.classList.remove('show');
     });
 
-    // Инициализация
+    state = {
+      ...cloneObj(DEFAULT_STATE),
+      ...state,
+      lastNote: state.lastNote || '',
+      lastActionText: state.lastActionText || '',
+      updatedAt: state.updatedAt || 0,
+      updatedBy: state.updatedBy || ''
+    };
+
+    let pairChannel = null;
+    let currentRoomId = '';
+    let suppressBroadcast = false;
+
+    function getPairRoomId() {
+      ensureIdentity();
+      if (!state.partnerCode) return '';
+      const pairSorted = [state.pairCode, state.partnerCode].sort();
+      return 'ROOM_' + pairSorted[0] + '__' + pairSorted[1];
+    }
+
+    function readRegistry() {
+      try {
+        return JSON.parse(localStorage.getItem('love_pair_registry_v1') || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function writeRegistry(reg) {
+      try {
+        localStorage.setItem('love_pair_registry_v1', JSON.stringify(reg));
+      } catch (e) {}
+    }
+
+    function registerMutualLink(codeA, userIdA, codeB, userIdB) {
+      if (!codeA || !codeB || codeA === codeB) return;
+      const reg = readRegistry();
+      reg[codeA] = {
+        partnerCode: codeB,
+        partnerUserId: userIdB || (reg[codeA] && reg[codeA].partnerUserId) || '',
+        updatedAt: Date.now()
+      };
+      reg[codeB] = {
+        partnerCode: codeA,
+        partnerUserId: userIdA || (reg[codeB] && reg[codeB].partnerUserId) || '',
+        updatedAt: Date.now()
+      };
+      writeRegistry(reg);
+    }
+
+    function clearMutualLink(codeA, codeB) {
+      const reg = readRegistry();
+      if (codeA && reg[codeA]) delete reg[codeA];
+      if (codeB && reg[codeB]) delete reg[codeB];
+      writeRegistry(reg);
+    }
+
+    function checkAutoMutualLink() {
+      ensureIdentity();
+      const reg = readRegistry();
+      const myEntry = reg[state.pairCode];
+      if (myEntry && myEntry.partnerCode && myEntry.partnerCode !== state.pairCode) {
+        if (state.partnerCode !== myEntry.partnerCode) {
+          state.partnerCode = myEntry.partnerCode;
+          if (!state.partnerName) state.partnerName = 'вторая половинка';
+          saveState();
+          renderPairStatus();
+          setupPairChannel();
+        }
+      }
+    }
+
+    function showActivityToast(msg) {
+      const el = document.getElementById('partnerActivityToast');
+      if (!el || !msg) return;
+      el.textContent = msg;
+      el.classList.add('show');
+    }
+
+    function spawnRemoteSparkBurst() {
+      const btn = document.getElementById('tapHeartBtn');
+      const rect = btn ? btn.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight / 2, width: 60, height: 60 };
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      for (let i = 0; i < 14; i++) {
+        const angle = (Math.PI * 2 * i) / 14 + Math.random() * 0.35;
+        const speed = 2.2 + Math.random() * 3.8;
+        burstHearts.push({
+          x: cx,
+          y: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.6,
+          alpha: 1,
+          size: 13 + Math.random() * 9
+        });
+      }
+    }
+
+    function applySharedPayload(payload, actionLabel) {
+      if (!payload || typeof payload !== 'object') return;
+      suppressBroadcast = true;
+
+      if (typeof payload.theme === 'string' && payload.theme) {
+        state.theme = payload.theme;
+        document.body.setAttribute('data-theme', state.theme);
+        document.querySelectorAll('.theme-dot').forEach(dot => {
+          dot.classList.toggle('active', dot.dataset.t === state.theme);
+        });
+      }
+      if (typeof payload.mood === 'string') state.mood = payload.mood;
+      if (typeof payload.names === 'string') state.names = payload.names;
+      if (typeof payload.startDate === 'string') state.startDate = payload.startDate;
+      if (typeof payload.subtitle === 'string') state.subtitle = payload.subtitle;
+      if (typeof payload.letter === 'string') state.letter = payload.letter;
+      if (typeof payload.heartsSent === 'number') {
+        const prevHearts = state.heartsSent;
+        state.heartsSent = Math.max(state.heartsSent, payload.heartsSent);
+        if (state.heartsSent > prevHearts) {
+          spawnRemoteSparkBurst();
+        }
+      }
+      if (typeof payload.lastNote === 'string' && payload.lastNote) {
+        state.lastNote = payload.lastNote;
+        const el = document.getElementById('loveNoteText');
+        if (el) {
+          el.style.color = '#f8fafc';
+          el.style.fontSize = '1.32rem';
+          el.style.fontStyle = 'italic';
+          el.textContent = payload.lastNote;
+        }
+      }
+      if (Array.isArray(payload.memories)) state.memories = cloneObj(payload.memories);
+      if (Array.isArray(payload.wishes)) state.wishes = cloneObj(payload.wishes);
+      if (payload.updatedAt) state.updatedAt = payload.updatedAt;
+
+      saveState();
+      applyHeaderInfo();
+      updateCounters();
+      renderMemories();
+      renderWishes();
+
+      if (actionLabel) {
+        state.lastActionText = actionLabel;
+        showActivityToast(actionLabel);
+      }
+
+      suppressBroadcast = false;
+    }
+
+    function syncRoomState(actionLabel, forceSparkBurst) {
+      if (suppressBroadcast) return;
+      ensureIdentity();
+      state.updatedAt = Date.now();
+      state.updatedBy = state.userId;
+      if (actionLabel) state.lastActionText = actionLabel;
+      saveState();
+
+      const roomId = getPairRoomId();
+      if (!roomId) return;
+
+      const snapshot = {
+        theme: state.theme,
+        mood: state.mood,
+        names: state.names,
+        startDate: state.startDate,
+        subtitle: state.subtitle,
+        letter: state.letter,
+        heartsSent: state.heartsSent,
+        lastNote: state.lastNote,
+        memories: state.memories,
+        wishes: state.wishes,
+        fromUserId: state.userId,
+        fromPairCode: state.pairCode,
+        updatedAt: state.updatedAt,
+        actionLabel: actionLabel || 'обновлено партнёром',
+        sparkBurst: Boolean(forceSparkBurst)
+      };
+
+      try {
+        localStorage.setItem('love_room_' + roomId, JSON.stringify(snapshot));
+      } catch (e) {}
+
+      if (pairChannel) {
+        try {
+          pairChannel.postMessage(snapshot);
+        } catch (e) {}
+      }
+    }
+
+    function setupPairChannel() {
+      const roomId = getPairRoomId();
+      const labelEl = document.getElementById('syncChannelLabel');
+      if (pairChannel) {
+        try { pairChannel.close(); } catch (e) {}
+        pairChannel = null;
+      }
+      currentRoomId = roomId;
+
+      if (!roomId) {
+        if (labelEl) labelEl.textContent = 'ожидание связки';
+        return;
+      }
+
+      if (labelEl) labelEl.textContent = 'синхронизация активна';
+
+      try {
+        const savedRoomRaw = localStorage.getItem('love_room_' + roomId);
+        if (savedRoomRaw) {
+          const savedRoom = JSON.parse(savedRoomRaw);
+          if (savedRoom && savedRoom.fromUserId !== state.userId) {
+            if ((savedRoom.updatedAt || 0) >= (state.updatedAt || 0) || (savedRoom.heartsSent || 0) > state.heartsSent) {
+              applySharedPayload(savedRoom, savedRoom.actionLabel || 'данные пары синхронизированы');
+            }
+          }
+        }
+      } catch (e) {}
+
+      if (typeof BroadcastChannel !== 'undefined') {
+        pairChannel = new BroadcastChannel('love_pair_channel_' + roomId);
+        pairChannel.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg || msg.fromUserId === state.userId) return;
+          if (msg.sparkBurst) spawnRemoteSparkBurst();
+          applySharedPayload(msg, msg.actionLabel || 'партнёр обновил данные');
+        };
+      }
+
+      syncRoomState('партнёр подключился к комнате', false);
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (!e.key) return;
+      if (e.key === 'love_pair_registry_v1') {
+        checkAutoMutualLink();
+      }
+      if (currentRoomId && e.key === 'love_room_' + currentRoomId && e.newValue) {
+        try {
+          const msg = JSON.parse(e.newValue);
+          if (msg && msg.fromUserId !== state.userId) {
+            if (msg.sparkBurst) spawnRemoteSparkBurst();
+            applySharedPayload(msg, msg.actionLabel || 'партнёр обновил данные');
+          }
+        } catch (err) {}
+      }
+    });
+
+    setInterval(() => {
+      checkAutoMutualLink();
+    }, 1500);
+
     const inviteCodeFromUrl = decodeInviteFromUrl();
-    if (inviteCodeFromUrl && !state.partnerCode && inviteCodeFromUrl !== state.pairCode) {
+    if (inviteCodeFromUrl && inviteCodeFromUrl !== state.pairCode) {
       state.partnerCode = inviteCodeFromUrl;
       if (!state.partnerName) state.partnerName = 'вторая половинка';
+      registerMutualLink(state.pairCode, state.userId, state.partnerCode, '');
       saveState();
     }
+    checkAutoMutualLink();
     renderPairStatus();
+    setupPairChannel();
     applyTheme(state.theme);
     applyHeaderInfo();
     updateCounters();
