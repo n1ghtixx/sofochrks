@@ -1785,76 +1785,89 @@
     });
 
 
-    // Расширяем дефолтное состояние для совместной комнаты пары
+    // Чистая и надёжная синхронизация пары через Firebase Realtime Database + полный сброс при отвязке
+    const DB_URL = 'https://love-242dc-default-rtdb.firebaseio.com';
+
     state = {
       ...cloneObj(DEFAULT_STATE),
       ...state,
       lastNote: state.lastNote || '',
       lastActionText: state.lastActionText || '',
-      updatedAt: state.updatedAt || 0,
+      actionSeq: Number(state.actionSeq || 0),
+      updatedAt: Number(state.updatedAt || 0),
       updatedBy: state.updatedBy || ''
     };
 
     let pairChannel = null;
     let currentRoomId = '';
     let suppressBroadcast = false;
+    let isUnlinkingNow = false;
 
     function getPairRoomId() {
       ensureIdentity();
       if (!state.partnerCode) return '';
-      const pairSorted = [state.pairCode, state.partnerCode].sort();
-      return 'ROOM_' + pairSorted[0] + '__' + pairSorted[1];
+      const pairSorted = [String(state.pairCode).toUpperCase(), String(state.partnerCode).toUpperCase()].sort();
+      return pairSorted[0] + '__' + pairSorted[1];
     }
 
-    function readRegistry() {
+    function getFbRoomPath(roomId) {
+      const rid = roomId || getPairRoomId();
+      return rid ? `rooms/${rid}` : '';
+    }
+
+    function getFbLinkPath(code) {
+      return `links/${String(code || '').trim().toUpperCase()}`;
+    }
+
+    async function fbGet(path) {
+      if (!path) return null;
       try {
-        return JSON.parse(localStorage.getItem('love_pair_registry_v1') || '{}');
+        const res = await fetch(`${DB_URL}/${path}.json`, { cache: 'no-store' });
+        if (!res.ok) {
+          const lbl = document.getElementById('syncChannelLabel');
+          if (lbl) lbl.textContent = `firebase err ${res.status}`;
+          return null;
+        }
+        const lbl = document.getElementById('syncChannelLabel');
+        if (lbl) lbl.textContent = 'firebase live';
+        return await res.json();
       } catch (e) {
-        return {};
+        const lbl = document.getElementById('syncChannelLabel');
+        if (lbl) lbl.textContent = 'нет сети';
+        return null;
       }
     }
 
-    function writeRegistry(reg) {
+    async function fbPut(path, data) {
+      if (!path || !data) return false;
       try {
-        localStorage.setItem('love_pair_registry_v1', JSON.stringify(reg));
-      } catch (e) {}
-    }
-
-    function registerMutualLink(codeA, userIdA, codeB, userIdB) {
-      if (!codeA || !codeB || codeA === codeB) return;
-      const reg = readRegistry();
-      reg[codeA] = {
-        partnerCode: codeB,
-        partnerUserId: userIdB || (reg[codeA] && reg[codeA].partnerUserId) || '',
-        updatedAt: Date.now()
-      };
-      reg[codeB] = {
-        partnerCode: codeA,
-        partnerUserId: userIdA || (reg[codeB] && reg[codeB].partnerUserId) || '',
-        updatedAt: Date.now()
-      };
-      writeRegistry(reg);
-    }
-
-    function clearMutualLink(codeA, codeB) {
-      const reg = readRegistry();
-      if (codeA && reg[codeA]) delete reg[codeA];
-      if (codeB && reg[codeB]) delete reg[codeB];
-      writeRegistry(reg);
-    }
-
-    function checkAutoMutualLink() {
-      ensureIdentity();
-      const reg = readRegistry();
-      const myEntry = reg[state.pairCode];
-      if (myEntry && myEntry.partnerCode && myEntry.partnerCode !== state.pairCode) {
-        if (state.partnerCode !== myEntry.partnerCode) {
-          state.partnerCode = myEntry.partnerCode;
-          if (!state.partnerName) state.partnerName = 'вторая половинка';
-          saveState();
-          renderPairStatus();
-          setupPairChannel();
+        const res = await fetch(`${DB_URL}/${path}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        if (!res.ok) {
+          showActivityToast(`ошибка записи в Firebase (${res.status})`);
+          return false;
         }
+        const lbl = document.getElementById('syncChannelLabel');
+        if (lbl) lbl.textContent = 'firebase live';
+        return true;
+      } catch (e) {
+        showActivityToast('ошибка сети при отправке в Firebase');
+        return false;
+      }
+    }
+
+    async function fbDelete(path) {
+      if (!path) return false;
+      try {
+        const res = await fetch(`${DB_URL}/${path}.json`, {
+          method: 'DELETE'
+        });
+        return res.ok;
+      } catch (e) {
+        return false;
       }
     }
 
@@ -1884,8 +1897,46 @@
       }
     }
 
+    function resetSharedStateLocally(keepIdentity) {
+      const savedUserId = keepIdentity ? state.userId : '';
+      const savedPairCode = keepIdentity ? state.pairCode : '';
+      state = {
+        ...cloneObj(DEFAULT_STATE),
+        userId: savedUserId,
+        pairCode: savedPairCode,
+        partnerCode: '',
+        partnerName: '',
+        lastNote: '',
+        lastActionText: '',
+        actionSeq: 0,
+        updatedAt: Date.now(),
+        updatedBy: savedUserId
+      };
+      const noteEl = document.getElementById('loveNoteText');
+      if (noteEl) {
+        noteEl.style.color = 'var(--muted)';
+        noteEl.style.fontSize = '1rem';
+        noteEl.style.fontStyle = 'normal';
+        noteEl.textContent = 'нажмите кнопку ниже, чтобы вытянуть записку';
+      }
+      const inputEl = document.getElementById('partnerCodeInput');
+      if (inputEl) inputEl.value = '';
+      saveState();
+      renderPairStatus();
+      applyTheme(state.theme);
+      applyHeaderInfo();
+      updateCounters();
+      renderMemories();
+      renderWishes();
+    }
+
     function applySharedPayload(payload, actionLabel) {
-      if (!payload || typeof payload !== 'object') return;
+      if (!payload || typeof payload !== 'object' || isUnlinkingNow) return;
+      if (payload.unlinked === true) {
+        performFullUnlink(true);
+        return;
+      }
+
       suppressBroadcast = true;
 
       if (typeof payload.theme === 'string' && payload.theme) {
@@ -1900,26 +1951,33 @@
       if (typeof payload.startDate === 'string') state.startDate = payload.startDate;
       if (typeof payload.subtitle === 'string') state.subtitle = payload.subtitle;
       if (typeof payload.letter === 'string') state.letter = payload.letter;
+
       if (typeof payload.heartsSent === 'number') {
-        const prevHearts = state.heartsSent;
-        state.heartsSent = Math.max(state.heartsSent, payload.heartsSent);
-        if (state.heartsSent > prevHearts) {
+        const prevHearts = Number(state.heartsSent || 0);
+        const incomingHearts = Number(payload.heartsSent || 0);
+        if (incomingHearts > prevHearts) {
           spawnRemoteSparkBurst();
         }
+        state.heartsSent = incomingHearts;
       }
-      if (typeof payload.lastNote === 'string' && payload.lastNote) {
+
+      if (typeof payload.lastNote === 'string') {
         state.lastNote = payload.lastNote;
         const el = document.getElementById('loveNoteText');
-        if (el) {
+        if (el && payload.lastNote) {
           el.style.color = '#f8fafc';
           el.style.fontSize = '1.32rem';
           el.style.fontStyle = 'italic';
           el.textContent = payload.lastNote;
         }
       }
-      if (Array.isArray(payload.memories)) state.memories = cloneObj(payload.memories);
-      if (Array.isArray(payload.wishes)) state.wishes = cloneObj(payload.wishes);
-      if (payload.updatedAt) state.updatedAt = payload.updatedAt;
+
+      state.memories = Array.isArray(payload.memories) ? cloneObj(payload.memories) : [];
+      state.wishes = Array.isArray(payload.wishes) ? cloneObj(payload.wishes) : [];
+
+      if (payload.actionSeq !== undefined) state.actionSeq = Number(payload.actionSeq || 0);
+      if (payload.updatedAt !== undefined) state.updatedAt = Number(payload.updatedAt || 0);
+      if (payload.fromUserId) state.updatedBy = payload.fromUserId;
 
       saveState();
       applyHeaderInfo();
@@ -1935,10 +1993,34 @@
       suppressBroadcast = false;
     }
 
+    function buildRoomSnapshot(actionLabel, forceSparkBurst, isUnlinked) {
+      return {
+        theme: state.theme || 'rose',
+        mood: state.mood || '',
+        names: state.names || '',
+        startDate: state.startDate || '',
+        subtitle: state.subtitle || '',
+        letter: state.letter || '',
+        heartsSent: Number(state.heartsSent || 0),
+        lastNote: state.lastNote || '',
+        memories: Array.isArray(state.memories) ? state.memories : [],
+        wishes: Array.isArray(state.wishes) ? state.wishes : [],
+        fromUserId: state.userId,
+        fromPairCode: state.pairCode,
+        actionSeq: Number(state.actionSeq || 0),
+        updatedAt: Number(state.updatedAt || Date.now()),
+        actionLabel: actionLabel || 'обновлено партнёром',
+        sparkBurst: Boolean(forceSparkBurst),
+        unlinked: Boolean(isUnlinked)
+      };
+    }
+
     function syncRoomState(actionLabel, forceSparkBurst) {
-      if (suppressBroadcast) return;
+      if (suppressBroadcast || isUnlinkingNow) return;
       ensureIdentity();
-      state.updatedAt = Date.now();
+      state.actionSeq = Number(state.actionSeq || 0) + 1;
+      const nowTs = Date.now();
+      state.updatedAt = nowTs > Number(state.updatedAt || 0) ? nowTs : Number(state.updatedAt || 0) + 1;
       state.updatedBy = state.userId;
       if (actionLabel) state.lastActionText = actionLabel;
       saveState();
@@ -1946,23 +2028,7 @@
       const roomId = getPairRoomId();
       if (!roomId) return;
 
-      const snapshot = {
-        theme: state.theme,
-        mood: state.mood,
-        names: state.names,
-        startDate: state.startDate,
-        subtitle: state.subtitle,
-        letter: state.letter,
-        heartsSent: state.heartsSent,
-        lastNote: state.lastNote,
-        memories: state.memories,
-        wishes: state.wishes,
-        fromUserId: state.userId,
-        fromPairCode: state.pairCode,
-        updatedAt: state.updatedAt,
-        actionLabel: actionLabel || 'обновлено партнёром',
-        sparkBurst: Boolean(forceSparkBurst)
-      };
+      const snapshot = buildRoomSnapshot(actionLabel, forceSparkBurst, false);
 
       try {
         localStorage.setItem('love_room_' + roomId, JSON.stringify(snapshot));
@@ -1973,6 +2039,75 @@
           pairChannel.postMessage(snapshot);
         } catch (e) {}
       }
+
+      fbPut(getFbRoomPath(roomId), snapshot);
+    }
+
+    function registerMutualLink(codeA, userIdA, codeB, userIdB) {
+      if (!codeA || !codeB || codeA === codeB) return;
+      const cA = String(codeA).toUpperCase();
+      const cB = String(codeB).toUpperCase();
+      const ts = Date.now();
+      fbPut(getFbLinkPath(cA), {
+        partnerCode: cB,
+        partnerUserId: userIdB || '',
+        fromCode: cA,
+        active: true,
+        updatedAt: ts
+      });
+      fbPut(getFbLinkPath(cB), {
+        partnerCode: cA,
+        partnerUserId: userIdA || '',
+        fromCode: cB,
+        active: true,
+        updatedAt: ts
+      });
+    }
+
+    async function performFullUnlink(fromRemote) {
+      if (isUnlinkingNow) return;
+      isUnlinkingNow = true;
+      suppressBroadcast = true;
+
+      ensureIdentity();
+      const myCode = String(state.pairCode || '').toUpperCase();
+      const partnerCode = String(state.partnerCode || '').toUpperCase();
+      const roomId = getPairRoomId();
+
+      if (!fromRemote && partnerCode) {
+        const unlinkSnapshot = buildRoomSnapshot('партнёр разорвал связку и сбросил данные', false, true);
+        unlinkSnapshot.actionSeq = Number(state.actionSeq || 0) + 1;
+        unlinkSnapshot.updatedAt = Date.now();
+        if (roomId) {
+          await fbPut(getFbRoomPath(roomId), unlinkSnapshot);
+          await fbDelete(getFbRoomPath(roomId));
+          try { localStorage.removeItem('love_room_' + roomId); } catch (e) {}
+        }
+        if (pairChannel) {
+          try { pairChannel.postMessage(unlinkSnapshot); } catch (e) {}
+        }
+        await fbDelete(getFbLinkPath(myCode));
+        await fbDelete(getFbLinkPath(partnerCode));
+      } else {
+        if (roomId) {
+          try { localStorage.removeItem('love_room_' + roomId); } catch (e) {}
+          await fbDelete(getFbRoomPath(roomId));
+        }
+        if (myCode) await fbDelete(getFbLinkPath(myCode));
+        if (partnerCode) await fbDelete(getFbLinkPath(partnerCode));
+      }
+
+      if (pairChannel) {
+        try { pairChannel.close(); } catch (e) {}
+        pairChannel = null;
+      }
+      currentRoomId = '';
+
+      resetSharedStateLocally(true);
+      showActivityToast('связка разорвана — общие данные сброшены у обоих');
+
+      suppressBroadcast = false;
+      isUnlinkingNow = false;
     }
 
     function setupPairChannel() {
@@ -1989,330 +2124,109 @@
         return;
       }
 
-      if (labelEl) labelEl.textContent = 'синхронизация активна';
-
-      // Подхватываем уже сохранённое состояние комнаты, если оно новее
-      try {
-        const savedRoomRaw = localStorage.getItem('love_room_' + roomId);
-        if (savedRoomRaw) {
-          const savedRoom = JSON.parse(savedRoomRaw);
-          if (savedRoom && savedRoom.fromUserId !== state.userId) {
-            if ((savedRoom.updatedAt || 0) >= (state.updatedAt || 0) || (savedRoom.heartsSent || 0) > state.heartsSent) {
-              applySharedPayload(savedRoom, savedRoom.actionLabel || 'данные пары синхронизированы');
-            }
-          }
-        }
-      } catch (e) {}
+      if (labelEl) labelEl.textContent = 'firebase live';
 
       if (typeof BroadcastChannel !== 'undefined') {
         pairChannel = new BroadcastChannel('love_pair_channel_' + roomId);
         pairChannel.onmessage = (ev) => {
           const msg = ev.data;
           if (!msg || msg.fromUserId === state.userId) return;
+          if (msg.unlinked) {
+            performFullUnlink(true);
+            return;
+          }
           if (msg.sparkBurst) spawnRemoteSparkBurst();
           applySharedPayload(msg, msg.actionLabel || 'партнёр обновил данные');
         };
       }
 
-      // Сначала проверяем облако, а затем публикуем состояние
-      if (typeof pollFirebasePair === 'function') {
-        pollFirebasePair().then(() => {
-          syncRoomState('партнёр подключился к комнате', false);
-        });
-      } else {
-        syncRoomState('партнёр подключился к комнате', false);
-      }
+      pollFirebasePair();
     }
-
-    // Слушаем изменения localStorage из других вкладок (включая взаимную связку и комнату)
-    window.addEventListener('storage', (e) => {
-      if (!e.key) return;
-      if (e.key === 'love_pair_registry_v1') {
-        checkAutoMutualLink();
-      }
-      if (currentRoomId && e.key === 'love_room_' + currentRoomId && e.newValue) {
-        try {
-          const msg = JSON.parse(e.newValue);
-          if (msg && msg.fromUserId !== state.userId) {
-            if (msg.sparkBurst) spawnRemoteSparkBurst();
-            applySharedPayload(msg, msg.actionLabel || 'партнёр обновил данные');
-          }
-        } catch (err) {}
-      }
-    });
-
-    // Периодическая проверка взаимной связки на случай связывания с одной стороны
-    setInterval(() => {
-      checkAutoMutualLink();
-    }, 1500);
-
-
-    // Кросс-устройственная синхронизация через публичное Key-Value хранилище + локальную шину
-    const KV_BASE = 'https://keyvalue.immanuel.co/api/KeyVal';
-
-    function getSharedPairKey() {
-      ensureIdentity();
-      if (!state.partnerCode) return '';
-      const sorted = [state.pairCode, state.partnerCode].sort();
-      return 'N1GHTIXX_PAIR_' + sorted[0] + '_' + sorted[1];
-    }
-
-    function getSharedLinkKey(code) {
-      return 'N1GHTIXX_LINK_' + String(code || '').toUpperCase();
-    }
-
-    async function cloudKvGet(key) {
-      if (!key) return null;
-      try {
-        const res = await fetch(`${KV_BASE}/GetValue/${encodeURIComponent(key)}`, { cache: 'no-store' });
-        if (!res.ok) return null;
-        const txt = await res.text();
-        if (!txt || txt === 'null' || txt === '""') return null;
-        // KeyValue API иногда возвращает строку в двойных кавычках
-        let parsed = txt;
-        try {
-          parsed = JSON.parse(txt);
-          if (typeof parsed === 'string') {
-            parsed = JSON.parse(parsed);
-          }
-        } catch (e) {
-          return null;
-        }
-        return parsed;
-      } catch (e) {
-        return null;
-      }
-    }
-
-    async function cloudKvSet(key, valueObj) {
-      if (!key || !valueObj) return false;
-      try {
-        const payloadStr = JSON.stringify(valueObj);
-        const res = await fetch(`${KV_BASE}/UpdateValue/${encodeURIComponent(key)}/${encodeURIComponent(payloadStr)}`, {
-          method: 'POST'
-        });
-        return res.ok;
-      } catch (e) {
-        return false;
-      }
-    }
-
-    const origSyncRoomState = syncRoomState;
-    syncRoomState = function(actionLabel, forceSparkBurst) {
-      origSyncRoomState(actionLabel, forceSparkBurst);
-      const roomKey = getSharedPairKey();
-      if (!roomKey) return;
-      const snapshot = {
-        theme: state.theme,
-        mood: state.mood,
-        names: state.names,
-        startDate: state.startDate,
-        subtitle: state.subtitle,
-        letter: state.letter,
-        heartsSent: state.heartsSent,
-        lastNote: state.lastNote,
-        memories: state.memories,
-        wishes: state.wishes,
-        fromUserId: state.userId,
-        fromPairCode: state.pairCode,
-        updatedAt: state.updatedAt || Date.now(),
-        actionLabel: actionLabel || 'обновлено партнёром',
-        sparkBurst: Boolean(forceSparkBurst)
-      };
-      cloudKvSet(roomKey, snapshot);
-    };
-
-    const origRegisterMutualLink = registerMutualLink;
-    registerMutualLink = function(codeA, userIdA, codeB, userIdB) {
-      origRegisterMutualLink(codeA, userIdA, codeB, userIdB);
-      if (!codeA || !codeB || codeA === codeB) return;
-      const nowTs = Date.now();
-      cloudKvSet(getSharedLinkKey(codeA), {
-        partnerCode: codeB,
-        partnerUserId: userIdB || '',
-        fromCode: codeA,
-        updatedAt: nowTs
-      });
-      cloudKvSet(getSharedLinkKey(codeB), {
-        partnerCode: codeA,
-        partnerUserId: userIdA || '',
-        fromCode: codeB,
-        updatedAt: nowTs
-      });
-    };
-
-    async function pollCloudPairAndRoom() {
-      ensureIdentity();
-      // 1. Проверяем, не связал ли нас партнёр со своего устройства
-      if (!state.partnerCode) {
-        const remoteLink = await cloudKvGet(getSharedLinkKey(state.pairCode));
-        if (remoteLink && remoteLink.partnerCode && remoteLink.partnerCode !== state.pairCode) {
-          state.partnerCode = remoteLink.partnerCode;
-          if (!state.partnerName) state.partnerName = 'вторая половинка';
-          saveState();
-          renderPairStatus();
-          setupPairChannel();
-          showActivityToast(`связка получена от ${state.partnerCode}`);
-        }
-      }
-
-      // 2. Забираем свежие действия партнёра из общей комнаты
-      const roomKey = getSharedPairKey();
-      if (roomKey) {
-        const remoteSnap = await cloudKvGet(roomKey);
-        if (remoteSnap && remoteSnap.fromUserId && remoteSnap.fromUserId !== state.userId) {
-          const isNewer = (remoteSnap.updatedAt || 0) > (state.updatedAt || 0);
-          const hasMoreSparks = (remoteSnap.heartsSent || 0) > (state.heartsSent || 0);
-          if (isNewer || hasMoreSparks) {
-            applySharedPayload(remoteSnap, remoteSnap.actionLabel || 'партнёр обновил данные');
-          }
-        }
-      }
-    }
-
-    setInterval(pollCloudPairAndRoom, 2500);
-    setTimeout(pollCloudPairAndRoom, 400);
-
-
-    // Синхронизация пары и действий через Firebase Realtime Database
-    const DB_URL = 'https://love-242dc-default-rtdb.firebaseio.com';
-
-    function getFbRoomPath() {
-      ensureIdentity();
-      if (!state.partnerCode) return '';
-      const sorted = [state.pairCode, state.partnerCode].sort();
-      return `rooms/${sorted[0]}__${sorted[1]}`;
-    }
-
-    function getFbLinkPath(code) {
-      return `links/${String(code || '').toUpperCase()}`;
-    }
-
-    let lastFbError = '';
-
-    async function fbGet(path) {
-      if (!path || !DB_URL.startsWith('https://')) return null;
-      try {
-        const res = await fetch(`${DB_URL}/${path}.json`, { cache: 'no-store' });
-        if (!res.ok) {
-          lastFbError = `Firebase GET ${res.status}`;
-          const lbl = document.getElementById('syncChannelLabel');
-          if (lbl) lbl.textContent = `ошибка ${res.status} (проверьте Rules)`;
-          return null;
-        }
-        lastFbError = '';
-        return await res.json();
-      } catch (e) {
-        lastFbError = 'сеть/блокировка';
-        const lbl = document.getElementById('syncChannelLabel');
-        if (lbl) lbl.textContent = 'нет связи с Firebase';
-        return null;
-      }
-    }
-
-    async function fbPut(path, data) {
-      if (!path || !DB_URL.startsWith('https://') || !data) return false;
-      try {
-        const res = await fetch(`${DB_URL}/${path}.json`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data)
-        });
-        if (!res.ok) {
-          lastFbError = `Firebase PUT ${res.status}`;
-          showActivityToast(`ошибка записи в базу (${res.status}): откройте Rules в Firebase и разрешите .read/.write`);
-          return false;
-        }
-        lastFbError = '';
-        return true;
-      } catch (e) {
-        lastFbError = 'сеть/блокировка';
-        showActivityToast('не удалось отправить данные в Firebase (проверьте интернет/блокировщики)');
-        return false;
-      }
-    }
-
-    function nextSyncTs() {
-      const now = Date.now();
-      const prev = Number(state.updatedAt || 0);
-      return now > prev ? now : prev + 1;
-    }
-
-    const _origSyncRoomState = typeof syncRoomState === 'function' ? syncRoomState : null;
-    syncRoomState = function(actionLabel, forceSparkBurst) {
-      if (suppressBroadcast) return;
-      ensureIdentity();
-      state.updatedAt = nextSyncTs();
-      state.updatedBy = state.userId;
-      if (_origSyncRoomState) _origSyncRoomState(actionLabel, forceSparkBurst);
-      const roomPath = getFbRoomPath();
-      if (!roomPath) return;
-      const payload = {
-        theme: state.theme || 'rose',
-        mood: state.mood || '',
-        names: state.names || '',
-        startDate: state.startDate || '',
-        subtitle: state.subtitle || '',
-        letter: state.letter || '',
-        heartsSent: Number(state.heartsSent || 0),
-        lastNote: state.lastNote || '',
-        memories: Array.isArray(state.memories) ? state.memories : [],
-        wishes: Array.isArray(state.wishes) ? state.wishes : [],
-        fromUserId: state.userId,
-        fromPairCode: state.pairCode,
-        updatedAt: state.updatedAt,
-        actionLabel: actionLabel || 'обновлено партнёром',
-        sparkBurst: Boolean(forceSparkBurst)
-      };
-      fbPut(roomPath, payload).then((ok) => {
-        const lbl = document.getElementById('syncChannelLabel');
-        if (lbl) lbl.textContent = ok ? 'firebase live' : 'ошибка записи';
-      });
-    };
-
-    const _origRegisterMutualLink = typeof registerMutualLink === 'function' ? registerMutualLink : null;
-    registerMutualLink = function(codeA, userIdA, codeB, userIdB) {
-      if (_origRegisterMutualLink) _origRegisterMutualLink(codeA, userIdA, codeB, userIdB);
-      if (!codeA || !codeB || codeA === codeB) return;
-      const ts = Date.now();
-      fbPut(getFbLinkPath(codeA), { partnerCode: codeB, partnerUserId: userIdB || '', fromCode: codeA, updatedAt: ts });
-      fbPut(getFbLinkPath(codeB), { partnerCode: codeA, partnerUserId: userIdA || '', fromCode: codeB, updatedAt: ts });
-    };
 
     async function pollFirebasePair() {
+      if (isUnlinkingNow) return;
       ensureIdentity();
+
+      // 1. Проверяем запись связки в Firebase
+      const myLink = await fbGet(getFbLinkPath(state.pairCode));
       if (!state.partnerCode) {
-        const linkData = await fbGet(getFbLinkPath(state.pairCode));
-        if (linkData && linkData.partnerCode && linkData.partnerCode !== state.pairCode) {
-          state.partnerCode = linkData.partnerCode;
+        if (myLink && myLink.active && myLink.partnerCode && myLink.partnerCode !== state.pairCode) {
+          state.partnerCode = String(myLink.partnerCode).toUpperCase();
           if (!state.partnerName) state.partnerName = 'вторая половинка';
           saveState();
           renderPairStatus();
           setupPairChannel();
           showActivityToast(`связка получена от ${state.partnerCode}`);
         }
+      } else {
+        // Если партнёр отвязался на своём устройстве (запись в links удалена или active: false)
+        if (!myLink || myLink.active === false || !myLink.partnerCode) {
+          performFullUnlink(true);
+          return;
+        }
       }
-      const roomPath = getFbRoomPath();
-      const lbl = document.getElementById('syncChannelLabel');
-      if (roomPath) {
-        const snap = await fbGet(roomPath);
-        if (snap) {
-          if (lbl) lbl.textContent = 'firebase live';
-          if (snap.fromUserId && snap.fromUserId !== state.userId) {
-            const isNewer = Number(snap.updatedAt || 0) > Number(state.updatedAt || 0);
-            const hasMoreSparks = Number(snap.heartsSent || 0) > Number(state.heartsSent || 0);
-            if (isNewer || hasMoreSparks) {
-              if (snap.sparkBurst || hasMoreSparks) spawnRemoteSparkBurst();
-              applySharedPayload(snap, snap.actionLabel || 'партнёр обновил данные');
-            }
+
+      // 2. Проверяем состояние комнаты в Firebase
+      const roomId = getPairRoomId();
+      if (!roomId) return;
+
+      const snap = await fbGet(getFbRoomPath(roomId));
+      if (!snap) return;
+
+      if (snap.unlinked === true) {
+        performFullUnlink(true);
+        return;
+      }
+
+      if (snap.fromUserId && snap.fromUserId !== state.userId) {
+        const remoteSeq = Number(snap.actionSeq || 0);
+        const localSeq = Number(state.actionSeq || 0);
+        const remoteTs = Number(snap.updatedAt || 0);
+        const localTs = Number(state.updatedAt || 0);
+        const remoteHearts = Number(snap.heartsSent || 0);
+        const localHearts = Number(state.heartsSent || 0);
+
+        if (remoteSeq > localSeq || remoteTs > localTs || remoteHearts > localHearts) {
+          if (snap.sparkBurst || remoteHearts > localHearts) {
+            spawnRemoteSparkBurst();
           }
+          applySharedPayload(snap, snap.actionLabel || 'партнёр обновил данные');
         }
       }
     }
 
-    setInterval(pollFirebasePair, 2000);
-    setTimeout(pollFirebasePair, 300);
-    setTimeout(() => { fbGet('links'); }, 600);
+    // Привязка кнопок управления парой
+    document.getElementById('connectPairBtn').onclick = () => {
+      ensureIdentity();
+      const code = document.getElementById('partnerCodeInput').value.trim().toUpperCase();
+      if (!code) return;
+      if (code === state.pairCode) {
+        alert('Нельзя связать аккаунт с самим собой — введите код второй половинки.');
+        return;
+      }
+      state.partnerCode = code;
+      if (!state.partnerName) state.partnerName = 'вторая половинка';
+      state.actionSeq = 0;
+      state.updatedAt = Date.now();
+      saveState();
+      renderPairStatus();
+      registerMutualLink(state.pairCode, state.userId, state.partnerCode, '');
+      setupPairChannel();
+      // Отправляем текущее состояние в комнату через короткую паузу, чтобы сначала подтянуть данные партнёра если они уже есть
+      setTimeout(() => {
+        if (!isUnlinkingNow && state.partnerCode) {
+          syncRoomState('партнёр подключился к комнате', false);
+        }
+      }, 350);
+      showActivityToast(`связка активирована с кодом ${state.partnerCode}`);
+    };
+
+    document.getElementById('unlinkPairBtn').onclick = () => {
+      performFullUnlink(false);
+    };
+
+    setInterval(pollFirebasePair, 1200);
+    setTimeout(pollFirebasePair, 250);
 
     // Инициализация
     const inviteCodeFromUrl = decodeInviteFromUrl();
@@ -2322,7 +2236,6 @@
       registerMutualLink(state.pairCode, state.userId, state.partnerCode, '');
       saveState();
     }
-    checkAutoMutualLink();
     renderPairStatus();
     setupPairChannel();
     applyTheme(state.theme);
@@ -2331,6 +2244,7 @@
     renderMemories();
     renderWishes();
     setInterval(updateCounters, 1000);
+
   </script>
 </body>
 </html>
