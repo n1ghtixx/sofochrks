@@ -86,6 +86,7 @@
       padding: 0 20px 68px;
     }
 
+    /* Header */
     header {
       padding: 20px 0;
       display: flex;
@@ -170,6 +171,7 @@
       transform: translateY(-1px);
     }
 
+    /* Hero Counter */
     .hero {
       text-align: center;
       padding: 44px 0 32px;
@@ -280,6 +282,7 @@
       margin-top: 2px;
     }
 
+    /* Extra Details Grid */
     .details-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
@@ -321,6 +324,7 @@
       color: var(--muted);
     }
 
+    /* Section Headings */
     .sec-head {
       display: flex;
       justify-content: space-between;
@@ -340,6 +344,7 @@
       color: var(--accent);
     }
 
+    /* Milestone Progress */
     .milestone-panel {
       background: var(--bg-card);
       border: 1px solid var(--border);
@@ -407,6 +412,7 @@
       background: var(--accent-soft);
     }
 
+    /* Interactive Love Jar, Heart Clicker & Mood */
     .interactive-three {
       display: grid;
       grid-template-columns: 1.25fr 0.85fr 0.9fr;
@@ -518,6 +524,7 @@
       background: rgba(234, 179, 8, 0.14);
     }
 
+    /* Pairing / Couple Link Panel — Luxury Jewel Glass */
     .pair-card {
       background: linear-gradient(135deg, rgba(16, 25, 48, 0.9), rgba(8, 12, 24, 0.95));
       border: 1px solid var(--border);
@@ -623,6 +630,7 @@
       }
     }
 
+
     .live-sync-pill {
       display: inline-flex;
       align-items: center;
@@ -666,6 +674,7 @@
       display: block;
     }
 
+    /* Secret Love Letter Card */
     .letter-card {
       background: linear-gradient(135deg, rgba(16, 25, 48, 0.88), rgba(10, 15, 29, 0.94));
       border: 1px solid var(--border);
@@ -690,6 +699,7 @@
       display: block;
     }
 
+    /* Timeline & Bucket List */
     .two-col {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -789,6 +799,7 @@
       color: var(--muted);
     }
 
+    /* Settings Modal */
     .modal-bg {
       position: fixed;
       inset: 0;
@@ -932,6 +943,7 @@
           </div>
         </div>
 
+        <!-- Детали в цифрах -->
         <div class="details-grid">
           <div class="detail-card">
             <div class="detail-icon">⏳</div>
@@ -956,6 +968,7 @@
         </div>
       </section>
 
+      <!-- Прогресс до важной даты -->
       <section>
         <div class="sec-head">
           <h2><span>//</span> следующая веха</h2>
@@ -972,6 +985,7 @@
         </div>
       </section>
 
+      <!-- Три интерактивных виджета -->
       <section>
         <div class="sec-head">
           <h2><span>//</span> маленькие детали</h2>
@@ -1010,6 +1024,7 @@
         </div>
       </section>
 
+      <!-- Связка пары -->
       <section>
         <div class="sec-head">
           <h2><span>//</span> связка пары</h2>
@@ -1054,6 +1069,7 @@
         </div>
       </section>
 
+      <!-- Тайное письмо -->
       <section>
         <div class="letter-card">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
@@ -1067,6 +1083,7 @@
         </div>
       </section>
 
+      <!-- Лента моментов и вишлист -->
       <section>
         <div class="two-col">
           <div class="box-panel">
@@ -1096,13 +1113,14 @@
     </main>
 
     <footer>
-      <div>made with vibe • <span id="footerNames">пусто</span></div>
+      <div>made with <span style="color: var(--accent);">♥</span> • <a href="https://t.me/n1ghtixx" target="_blank" rel="noopener noreferrer" style="color: var(--gold); text-decoration: none;">@n1ghtixx</a> • <span id="footerNames">пусто</span></div>
       <div class="footer-actions">
         <button type="button" class="del-mini" id="exportBackupBtn" style="font-family: var(--font-mono); font-size: 0.74rem;">сохранить копию (.json)</button>
       </div>
     </footer>
   </div>
 
+  <!-- Модалка настроек пары -->
   <div class="modal-bg" id="settingsModal">
     <div class="modal-box">
       <h3>настройки вашей пары</h3>
@@ -1369,6 +1387,7 @@
       });
     }
 
+    // Настроение дня
     document.querySelectorAll('.mood-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         state.mood = btn.dataset.mood;
@@ -1378,6 +1397,7 @@
       });
     });
 
+    // Тайное письмо
     document.getElementById('toggleLetterBtn').addEventListener('click', () => {
       const body = document.getElementById('letterBody');
       const btn = document.getElementById('toggleLetterBtn');
@@ -1385,6 +1405,7 @@
       btn.textContent = isOpen ? 'скрыть письмо' : 'открыть письмо';
     });
 
+    // Записки
     let noteIdx = 0;
     document.getElementById('newNoteBtn').addEventListener('click', () => {
       noteIdx = (noteIdx + 1) % LOVE_NOTES.length;
@@ -1402,6 +1423,7 @@
       }, 150);
     });
 
+    // Кликер сердечек
     const burstHearts = [];
     document.getElementById('tapHeartBtn').addEventListener('click', (e) => {
       state.heartsSent += 1;
@@ -1425,6 +1447,7 @@
       }
     });
 
+    // Моменты
     function renderMemories() {
       const list = document.getElementById('memoriesList');
       if (!state.memories.length) {
@@ -1462,6 +1485,7 @@
       syncRoomState(`добавлен момент: ${t}`, false);
     });
 
+    // Планы вдвоём
     function renderWishes() {
       const box = document.getElementById('wishlistContainer');
       if (!state.wishes.length) {
@@ -1506,6 +1530,7 @@
       syncRoomState(`добавлен план: ${t}`, false);
     });
 
+    // Настройки
     const modal = document.getElementById('settingsModal');
     document.getElementById('openSettingsBtn').addEventListener('click', () => {
       document.getElementById('inpNames').value = state.names;
@@ -1534,6 +1559,7 @@
       syncRoomState('обновлены настройки пары', false);
     });
 
+    // Экспорт резервной копии в JSON
     document.getElementById('exportBackupBtn').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
@@ -1544,6 +1570,7 @@
       URL.revokeObjectURL(url);
     });
 
+    // Атмосферный фон
     const canvas = document.getElementById('petalsCanvas');
     const ctx = canvas.getContext('2d');
     let W, H;
@@ -1757,6 +1784,8 @@
       if (toastEl) toastEl.classList.remove('show');
     });
 
+
+    // Расширяем дефолтное состояние для совместной комнаты пары
     state = {
       ...cloneObj(DEFAULT_STATE),
       ...state,
@@ -1962,6 +1991,7 @@
 
       if (labelEl) labelEl.textContent = 'синхронизация активна';
 
+      // Подхватываем уже сохранённое состояние комнаты, если оно новее
       try {
         const savedRoomRaw = localStorage.getItem('love_room_' + roomId);
         if (savedRoomRaw) {
@@ -1984,9 +2014,11 @@
         };
       }
 
+      // Публикуем текущее состояние в комнату при подключении
       syncRoomState('партнёр подключился к комнате', false);
     }
 
+    // Слушаем изменения localStorage из других вкладок (включая взаимную связку и комнату)
     window.addEventListener('storage', (e) => {
       if (!e.key) return;
       if (e.key === 'love_pair_registry_v1') {
@@ -2003,10 +2035,139 @@
       }
     });
 
+    // Периодическая проверка взаимной связки на случай связывания с одной стороны
     setInterval(() => {
       checkAutoMutualLink();
     }, 1500);
 
+
+    // Кросс-устройственная синхронизация через публичное Key-Value хранилище + локальную шину
+    const KV_BASE = 'https://keyvalue.immanuel.co/api/KeyVal';
+
+    function getSharedPairKey() {
+      ensureIdentity();
+      if (!state.partnerCode) return '';
+      const sorted = [state.pairCode, state.partnerCode].sort();
+      return 'N1GHTIXX_PAIR_' + sorted[0] + '_' + sorted[1];
+    }
+
+    function getSharedLinkKey(code) {
+      return 'N1GHTIXX_LINK_' + String(code || '').toUpperCase();
+    }
+
+    async function cloudKvGet(key) {
+      if (!key) return null;
+      try {
+        const res = await fetch(`${KV_BASE}/GetValue/${encodeURIComponent(key)}`, { cache: 'no-store' });
+        if (!res.ok) return null;
+        const txt = await res.text();
+        if (!txt || txt === 'null' || txt === '""') return null;
+        // KeyValue API иногда возвращает строку в двойных кавычках
+        let parsed = txt;
+        try {
+          parsed = JSON.parse(txt);
+          if (typeof parsed === 'string') {
+            parsed = JSON.parse(parsed);
+          }
+        } catch (e) {
+          return null;
+        }
+        return parsed;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function cloudKvSet(key, valueObj) {
+      if (!key || !valueObj) return false;
+      try {
+        const payloadStr = JSON.stringify(valueObj);
+        const res = await fetch(`${KV_BASE}/UpdateValue/${encodeURIComponent(key)}/${encodeURIComponent(payloadStr)}`, {
+          method: 'POST'
+        });
+        return res.ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    const origSyncRoomState = syncRoomState;
+    syncRoomState = function(actionLabel, forceSparkBurst) {
+      origSyncRoomState(actionLabel, forceSparkBurst);
+      const roomKey = getSharedPairKey();
+      if (!roomKey) return;
+      const snapshot = {
+        theme: state.theme,
+        mood: state.mood,
+        names: state.names,
+        startDate: state.startDate,
+        subtitle: state.subtitle,
+        letter: state.letter,
+        heartsSent: state.heartsSent,
+        lastNote: state.lastNote,
+        memories: state.memories,
+        wishes: state.wishes,
+        fromUserId: state.userId,
+        fromPairCode: state.pairCode,
+        updatedAt: state.updatedAt || Date.now(),
+        actionLabel: actionLabel || 'обновлено партнёром',
+        sparkBurst: Boolean(forceSparkBurst)
+      };
+      cloudKvSet(roomKey, snapshot);
+    };
+
+    const origRegisterMutualLink = registerMutualLink;
+    registerMutualLink = function(codeA, userIdA, codeB, userIdB) {
+      origRegisterMutualLink(codeA, userIdA, codeB, userIdB);
+      if (!codeA || !codeB || codeA === codeB) return;
+      const nowTs = Date.now();
+      cloudKvSet(getSharedLinkKey(codeA), {
+        partnerCode: codeB,
+        partnerUserId: userIdB || '',
+        fromCode: codeA,
+        updatedAt: nowTs
+      });
+      cloudKvSet(getSharedLinkKey(codeB), {
+        partnerCode: codeA,
+        partnerUserId: userIdA || '',
+        fromCode: codeB,
+        updatedAt: nowTs
+      });
+    };
+
+    async function pollCloudPairAndRoom() {
+      ensureIdentity();
+      // 1. Проверяем, не связал ли нас партнёр со своего устройства
+      if (!state.partnerCode) {
+        const remoteLink = await cloudKvGet(getSharedLinkKey(state.pairCode));
+        if (remoteLink && remoteLink.partnerCode && remoteLink.partnerCode !== state.pairCode) {
+          state.partnerCode = remoteLink.partnerCode;
+          if (!state.partnerName) state.partnerName = 'вторая половинка';
+          saveState();
+          renderPairStatus();
+          setupPairChannel();
+          showActivityToast(`связка получена от ${state.partnerCode}`);
+        }
+      }
+
+      // 2. Забираем свежие действия партнёра из общей комнаты
+      const roomKey = getSharedPairKey();
+      if (roomKey) {
+        const remoteSnap = await cloudKvGet(roomKey);
+        if (remoteSnap && remoteSnap.fromUserId && remoteSnap.fromUserId !== state.userId) {
+          const isNewer = (remoteSnap.updatedAt || 0) > (state.updatedAt || 0);
+          const hasMoreSparks = (remoteSnap.heartsSent || 0) > (state.heartsSent || 0);
+          if (isNewer || hasMoreSparks) {
+            applySharedPayload(remoteSnap, remoteSnap.actionLabel || 'партнёр обновил данные');
+          }
+        }
+      }
+    }
+
+    setInterval(pollCloudPairAndRoom, 2500);
+    setTimeout(pollCloudPairAndRoom, 400);
+
+    // Инициализация
     const inviteCodeFromUrl = decodeInviteFromUrl();
     if (inviteCodeFromUrl && inviteCodeFromUrl !== state.pairCode) {
       state.partnerCode = inviteCodeFromUrl;
