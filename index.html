@@ -2014,8 +2014,14 @@
         };
       }
 
-      // Публикуем текущее состояние в комнату при подключении
-      syncRoomState('партнёр подключился к комнате', false);
+      // Сначала проверяем облако, а затем публикуем состояние
+      if (typeof pollFirebasePair === 'function') {
+        pollFirebasePair().then(() => {
+          syncRoomState('партнёр подключился к комнате', false);
+        });
+      } else {
+        syncRoomState('партнёр подключился к комнате', false);
+      }
     }
 
     // Слушаем изменения localStorage из других вкладок (включая взаимную связку и комнату)
@@ -2207,27 +2213,41 @@
       }
     }
 
+    function nextSyncTs() {
+      const now = Date.now();
+      const prev = Number(state.updatedAt || 0);
+      return now > prev ? now : prev + 1;
+    }
+
     const _origSyncRoomState = typeof syncRoomState === 'function' ? syncRoomState : null;
     syncRoomState = function(actionLabel, forceSparkBurst) {
+      if (suppressBroadcast) return;
+      ensureIdentity();
+      state.updatedAt = nextSyncTs();
+      state.updatedBy = state.userId;
       if (_origSyncRoomState) _origSyncRoomState(actionLabel, forceSparkBurst);
       const roomPath = getFbRoomPath();
       if (!roomPath) return;
-      fbPut(roomPath, {
-        theme: state.theme,
-        mood: state.mood,
-        names: state.names,
-        startDate: state.startDate,
-        subtitle: state.subtitle,
-        letter: state.letter,
-        heartsSent: state.heartsSent,
+      const payload = {
+        theme: state.theme || 'rose',
+        mood: state.mood || '',
+        names: state.names || '',
+        startDate: state.startDate || '',
+        subtitle: state.subtitle || '',
+        letter: state.letter || '',
+        heartsSent: Number(state.heartsSent || 0),
         lastNote: state.lastNote || '',
-        memories: state.memories,
-        wishes: state.wishes,
+        memories: Array.isArray(state.memories) ? state.memories : [],
+        wishes: Array.isArray(state.wishes) ? state.wishes : [],
         fromUserId: state.userId,
         fromPairCode: state.pairCode,
-        updatedAt: state.updatedAt || Date.now(),
+        updatedAt: state.updatedAt,
         actionLabel: actionLabel || 'обновлено партнёром',
         sparkBurst: Boolean(forceSparkBurst)
+      };
+      fbPut(roomPath, payload).then((ok) => {
+        const lbl = document.getElementById('syncChannelLabel');
+        if (lbl) lbl.textContent = ok ? 'firebase live' : 'ошибка записи';
       });
     };
 
@@ -2254,13 +2274,18 @@
         }
       }
       const roomPath = getFbRoomPath();
+      const lbl = document.getElementById('syncChannelLabel');
       if (roomPath) {
         const snap = await fbGet(roomPath);
-        if (snap && snap.fromUserId && snap.fromUserId !== state.userId) {
-          const isNewer = (snap.updatedAt || 0) > (state.updatedAt || 0);
-          const hasMoreSparks = (snap.heartsSent || 0) > (state.heartsSent || 0);
-          if (isNewer || hasMoreSparks) {
-            applySharedPayload(snap, snap.actionLabel || 'партнёр обновил данные');
+        if (snap) {
+          if (lbl) lbl.textContent = 'firebase live';
+          if (snap.fromUserId && snap.fromUserId !== state.userId) {
+            const isNewer = Number(snap.updatedAt || 0) > Number(state.updatedAt || 0);
+            const hasMoreSparks = Number(snap.heartsSent || 0) > Number(state.heartsSent || 0);
+            if (isNewer || hasMoreSparks) {
+              if (snap.sparkBurst || hasMoreSparks) spawnRemoteSparkBurst();
+              applySharedPayload(snap, snap.actionLabel || 'партнёр обновил данные');
+            }
           }
         }
       }
