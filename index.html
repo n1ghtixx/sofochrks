@@ -2188,13 +2188,24 @@
       return `links/${String(code || '').toUpperCase()}`;
     }
 
+    let lastFbError = '';
+
     async function fbGet(path) {
       if (!path || !DB_URL.startsWith('https://')) return null;
       try {
         const res = await fetch(`${DB_URL}/${path}.json`, { cache: 'no-store' });
-        if (!res.ok) return null;
+        if (!res.ok) {
+          lastFbError = `Firebase GET ${res.status}`;
+          const lbl = document.getElementById('syncChannelLabel');
+          if (lbl) lbl.textContent = `ошибка ${res.status} (проверьте Rules)`;
+          return null;
+        }
+        lastFbError = '';
         return await res.json();
       } catch (e) {
+        lastFbError = 'сеть/блокировка';
+        const lbl = document.getElementById('syncChannelLabel');
+        if (lbl) lbl.textContent = 'нет связи с Firebase';
         return null;
       }
     }
@@ -2207,8 +2218,16 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data)
         });
-        return res.ok;
+        if (!res.ok) {
+          lastFbError = `Firebase PUT ${res.status}`;
+          showActivityToast(`ошибка записи в базу (${res.status}): откройте Rules в Firebase и разрешите .read/.write`);
+          return false;
+        }
+        lastFbError = '';
+        return true;
       } catch (e) {
+        lastFbError = 'сеть/блокировка';
+        showActivityToast('не удалось отправить данные в Firebase (проверьте интернет/блокировщики)');
         return false;
       }
     }
@@ -2293,6 +2312,7 @@
 
     setInterval(pollFirebasePair, 2000);
     setTimeout(pollFirebasePair, 300);
+    setTimeout(() => { fbGet('links'); }, 600);
 
     // Инициализация
     const inviteCodeFromUrl = decodeInviteFromUrl();
