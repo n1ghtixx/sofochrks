@@ -998,6 +998,7 @@
                 <div style="display: flex; gap: 6px; flex-wrap: wrap;">
                   <button type="button" class="btn-ghost-sm" id="copyCodeBtn">копировать код</button>
                   <button type="button" class="btn-ghost-sm" id="copyInviteLinkBtn">ссылка-приглашение</button>
+                  <button type="button" class="btn-ghost-sm" id="regenCodeBtn" title="Сгенерировать новый код">новый код</button>
                 </div>
               </div>
             </div>
@@ -1556,22 +1557,36 @@
     }
     animateBg();
 
-    function generateUserId() {
+    function secureRandomInt(maxExclusive) {
+      if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+        const arr = new Uint32Array(1);
+        const limit = Math.floor(0x100000000 / maxExclusive) * maxExclusive;
+        let val = 0;
+        do {
+          window.crypto.getRandomValues(arr);
+          val = arr[0];
+        } while (val >= limit);
+        return val % maxExclusive;
+      }
+      const fallbackSeed = (Date.now() ^ Math.floor(performance.now() * 1000) ^ (Math.random() * 0xffffffff)) >>> 0;
+      return fallbackSeed % maxExclusive;
+    }
+
+    function generateRandomSegment(length) {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       let part = '';
-      for (let i = 0; i < 6; i++) {
-        part += chars[Math.floor(Math.random() * chars.length)];
+      for (let i = 0; i < length; i++) {
+        part += chars[secureRandomInt(chars.length)];
       }
-      return 'U-' + part;
+      return part;
+    }
+
+    function generateUserId() {
+      return 'U-' + generateRandomSegment(8);
     }
 
     function generatePairCode() {
-      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let part = '';
-      for (let i = 0; i < 6; i++) {
-        part += chars[Math.floor(Math.random() * chars.length)];
-      }
-      return 'LOVE-' + part;
+      return 'LOVE-' + generateRandomSegment(8);
     }
 
     function ensureIdentity() {
@@ -1625,6 +1640,12 @@
         unlinkBtn.style.display = 'none';
       }
     }
+
+    document.getElementById('regenCodeBtn').addEventListener('click', () => {
+      state.pairCode = generatePairCode();
+      saveState();
+      renderPairStatus();
+    });
 
     document.getElementById('copyCodeBtn').addEventListener('click', async () => {
       ensureIdentity();
@@ -1695,3 +1716,4 @@
   </script>
 </body>
 </html>
+Выполняю анализ
